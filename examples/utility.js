@@ -200,6 +200,40 @@ export async function updateWsapiObject(ref,fieldsToUpdate,securityToken){
     return result.OperationResult.Object;
 };
 
+/**
+ * Creates a single WSAPI object.
+ * @param {string} type - The WSAPI type to create, e.g. 'useriterationcapacity'
+ * @param {object} fields - key value pairs of the AttributeDefinitions and desired values
+ * @param {string} securityToken
+ * @returns {Promise<object>} A promise that resolves with the created object data.
+ */
+export async function createWsapiObject(type, fields, securityToken){
+    if (!type) {
+        throw new Error('A WSAPI type is required to create an object.');
+    }
+
+    const url = `/slm/webservice/v2.0/${type}/create?key=${securityToken}`;
+
+    const response = await fetch(url, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [type]: fields })
+    });
+
+    const result = await response.json();
+    const createResult = result && result.CreateResult;
+
+    if (!createResult) {
+        throw new Error('Error creating object: no CreateResult in response');
+    }
+    if (createResult.Errors && createResult.Errors.length > 0) {
+        throw new Error(`Error creating object: ${createResult.Errors.join(', ')}`);
+    }
+
+    return createResult.Object;
+};
+
 const getWsapiTypeFromRef = (ref) => {
     const relativeRef = getRelativeRef(ref); // Use existing helper
     if (!relativeRef) {
