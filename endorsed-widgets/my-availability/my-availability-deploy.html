@@ -1,0 +1,756 @@
+<!--
+  Build Version: N/A
+  Build Date: 2026-11-19T16:31:22.015Z
+  Checksum (md5): b0a6cb775f5d51677d2faff93386672b
+-->
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>My Availability</title>
+  <style>
+* {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-size: 14px;
+}
+
+body {
+    color: #434a54;
+    margin: 0;
+    padding: 8px;
+}
+
+.ma-status {
+    color: #58606e;
+    font-size: 12px;
+    margin: 0 0 4px;
+    min-height: 16px;
+}
+
+.ma-message {
+    background: #eef4fc;
+    border: 1px solid #bcd4f3;
+    border-radius: 3px;
+    color: #434a54;
+    padding: 12px;
+}
+
+/* rally-alert is not defined in the shared utilities CSS */
+.rally-alert {
+    border-radius: 4px;
+    font-size: 14px;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+}
+
+.rally-alert-error {
+    background-color: #fef0ef;
+    border: 1px solid #e65d4e;
+    color: #c53030;
+}
+
+.ma-table {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+.ma-table th {
+    background: #f5f6f7;
+    border-bottom: 2px solid #c4c9d1;
+    color: #58606e;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 12px;
+    text-align: left;
+}
+
+.ma-table td {
+    border-bottom: 1px solid #ebeff5;
+    padding: 6px 12px;
+    vertical-align: middle;
+}
+
+.ma-table tbody tr:not(.ma-summary):hover td {
+    background: #f9fafb;
+}
+
+.ma-summary td {
+    background: #f5f6f7;
+    font-weight: 600;
+}
+
+.ma-col-number {
+    text-align: right;
+    white-space: nowrap;
+    width: 15%;
+}
+
+.ma-table th.ma-col-number {
+    text-align: right;
+}
+
+.ma-col-load {
+    width: 20%;
+}
+
+.ma-sort {
+    background: none;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    padding: 0;
+}
+
+.ma-sort:hover {
+    color: #1d5bbf;
+}
+
+th[aria-sort="ascending"] .ma-sort::after {
+    content: " \25B2";
+    font-size: 9px;
+}
+
+th[aria-sort="descending"] .ma-sort::after {
+    content: " \25BC";
+    font-size: 9px;
+}
+
+.ma-capacity-input {
+    border: 1px solid #c4c9d1;
+    border-radius: 3px;
+    height: 28px;
+    padding: 2px 6px;
+    text-align: right;
+    width: 80px;
+}
+
+.ma-capacity-input.is-invalid {
+    border-color: #c62828;
+}
+
+.ma-sort:focus-visible,
+.ma-capacity-input:focus-visible {
+    outline: 2px solid #3272d9;
+    outline-offset: 2px;
+}
+
+/* Load bar: same colors and thresholds as the legacy My Availability app */
+.ma-load-track {
+    background: #dde3ed;
+    height: 1.5em;
+    min-width: 120px;
+    position: relative;
+}
+
+.ma-load-fill {
+    height: 100%;
+}
+
+.ma-load-fill.is-good {
+    background: #7ddba3;
+}
+
+.ma-load-fill.is-atRisk {
+    background: #f9d86c;
+}
+
+.ma-load-fill.is-overload {
+    background: #fad4d4;
+}
+
+.ma-load-fill.is-empty {
+    background: transparent;
+}
+
+.ma-load-label {
+    left: 0;
+    line-height: 1.5em;
+    position: absolute;
+    text-align: center;
+    top: 0;
+    width: 100%;
+}
+
+.ma-visually-hidden {
+    clip: rect(0 0 0 0);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+}
+
+
+</style>
+</head>
+
+<body>
+  <div id="wrapper"></div>
+  <script>
+     // $RallyContext:Begin
+     // $RallyContext:End
+  </script>
+  <script>
+(() => {
+  // utilities/utility.js
+  var loadWsapiData = (type, params, returnRawResults = false) => {
+    var url = `${$RallyContext.Url.origin}/slm/webservice/v2.0/${type}`;
+    var paramDelimiter = "?";
+    for (const p in params) {
+      url = `${url}${paramDelimiter}${p}=${params[p]}`;
+      paramDelimiter = "&";
+    }
+    return fetch(url).then((response) => response.json()).then((results) => {
+      console.log("results", results);
+      if (returnRawResults) {
+        return Promise.resolve(results);
+      } else if (!results || !results.QueryResult || !results.QueryResult.Results || results.QueryResult.Errors && results.QueryResult.Errors.length > 0) {
+        var errorMsg = results;
+        if (results && results.QueryResult && results.QueryResult.Errors) {
+          errorMsg = results.QueryResult.Errors.join(", ");
+        }
+        Promise.reject(`Error loading WSAPI data from ${url}:  ${errorMsg}`);
+      } else {
+        return Promise.resolve(results.QueryResult.Results);
+      }
+    });
+  };
+  var getSecurityToken = () => {
+    return window.parent.envConfig.securityToken;
+  };
+  async function fetchWsapiObject(ref, fetchFields = ["FormattedID", "Name"]) {
+    if (!ref) {
+      throw new Error("A valid _ref is required to fetch a WSAPI object.");
+    }
+    const type = getWsapiTypeFromRef(ref);
+    if (!type) {
+      throw new Error(`Could not determine object type from ref: ${ref}`);
+    }
+    const objectID = getObjectIDFromRef(ref);
+    if (!objectID) {
+      throw new Error(`Could not determine object ID from ref: ${ref}`);
+    }
+    const url = `${$RallyContext.Url.origin}/slm/webservice/v2.0/${type}/${objectID}?fetch=${fetchFields.join(",")}`;
+    const response = await fetch(url);
+    const result = await response.json();
+    const objectKey = Object.keys(result)[0];
+    if (result[objectKey].Errors && result[objectKey].Errors.length > 0) {
+      throw new Error(`Error fetching object: ${result[objectKey].Errors.join(", ")}`);
+    }
+    return result[objectKey];
+  }
+  async function updateWsapiObject(ref, fieldsToUpdate, securityToken) {
+    const type = getWsapiTypeFromRef(ref);
+    if (!type) {
+      throw new Error(`Could not determine object type from ref: ${ref}`);
+    }
+    const objectID = getObjectIDFromRef(ref);
+    if (!objectID) {
+      throw new Error(`Could not determine object ID from ref: ${ref}`);
+    }
+    const body = { [type]: fieldsToUpdate };
+    const url = `/slm/webservice/v2.0/${type}/${objectID}?key=${securityToken}`;
+    const response = await fetch(url, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const result = await response.json();
+    if (result.OperationResult.Errors && result.OperationResult.Errors.length > 0) {
+      throw new Error(`Error updating object: ${result.OperationResult.Errors.join(", ")}`);
+    }
+    console.log("Update successful:", result.OperationResult.Object);
+    return result.OperationResult.Object;
+  }
+  async function createWsapiObject(type, fields, securityToken) {
+    if (!type) {
+      throw new Error("A WSAPI type is required to create an object.");
+    }
+    const url = `/slm/webservice/v2.0/${type}/create?key=${securityToken}`;
+    const response = await fetch(url, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ [type]: fields })
+    });
+    const result = await response.json();
+    const createResult = result && result.CreateResult;
+    if (!createResult) {
+      throw new Error("Error creating object: no CreateResult in response");
+    }
+    if (createResult.Errors && createResult.Errors.length > 0) {
+      throw new Error(`Error creating object: ${createResult.Errors.join(", ")}`);
+    }
+    return createResult.Object;
+  }
+  var getWsapiTypeFromRef = (ref) => {
+    const relativeRef = getRelativeRef(ref);
+    if (!relativeRef) {
+      return null;
+    }
+    const parts = relativeRef.split("/");
+    if (parts.length > 1 && parts[1]) {
+      return parts[1];
+    }
+    return null;
+  };
+  var constructQuery = (queryClauses, operator = "AND") => {
+    queryClauses = queryClauses || [];
+    return queryClauses.reduce((query, clause) => {
+      if (!clause) {
+        return query;
+      }
+      if (query) {
+        query = `(${query} ${operator} ${clause})`;
+      } else {
+        query = clause;
+      }
+      return query;
+    }, "");
+  };
+  function getRelativeRef(ref) {
+    if (!ref || typeof ref !== "string") {
+      return null;
+    }
+    const apiPrefix = "/slm/webservice/v2.0";
+    let pathname;
+    if (ref.toLowerCase().startsWith("http")) {
+      try {
+        pathname = new URL(ref).pathname;
+      } catch (e) {
+        console.error("Could not parse full _ref URL:", ref, e);
+        return null;
+      }
+    } else {
+      pathname = ref.split("?")[0];
+    }
+    return pathname.startsWith(apiPrefix) ? pathname.substring(apiPrefix.length) : pathname;
+  }
+  function getObjectIDFromRef(ref) {
+    if (!ref || typeof ref !== "string") {
+      return null;
+    }
+    const parts = ref.split("/");
+    const lastPart = parts[parts.length - 1];
+    const objectID = lastPart.split("?")[0];
+    return /^\d+$/.test(objectID) ? objectID : null;
+  }
+
+  // my-availability/widget.js
+  var UIC_TYPE = "useriterationcapacity";
+  var UIC_FETCH = "Capacity,TaskEstimates,Load,Project,Iteration,Name";
+  var REFRESH_FIELDS = ["Capacity", "TaskEstimates", "Load"];
+  var PAGE_SIZE = 200;
+  var UPDATE_PERMISSION = 2;
+  var DEFAULT_SORT = { field: "Capacity", isDescending: false };
+  var COLUMNS = [
+    { field: "Project", label: "Project" },
+    { field: "Iteration", label: "Iteration" },
+    { field: "Capacity", label: "Capacity", className: "ma-col-number" },
+    { field: "TaskEstimates", label: "Task Estimates", className: "ma-col-number" },
+    { field: "Load", label: "Load", className: "ma-col-load" }
+  ];
+  var NAME_FIELDS = ["Project", "Iteration"];
+  var EMPTY_MESSAGE = "There are no current iterations for which you are a team member or a task owner.";
+  var EDIT_MODE_MESSAGE = "My Availability has no settings. Exit edit mode to view your availability.";
+  var LOAD_ERROR_MESSAGE = "Unable to load your availability. Please refresh the page to try again.";
+  var CREATE_FAILURE_MESSAGE = "Some current iterations could not be added. You may not have permission to create capacity records for them.";
+  var LOOKUP_FAILURE_MESSAGE = "Could not check your teams for current iterations that are missing a capacity record.";
+  var records = [];
+  var sort = { ...DEFAULT_SORT };
+  var nameByRef = /* @__PURE__ */ new Map();
+  var loadRequestId = 0;
+  var dateClauses = (prefix, nowIso) => [
+    `(${prefix}StartDate <= "${nowIso}")`,
+    `(${prefix}EndDate >= "${nowIso}")`
+  ];
+  var buildCapacityQuery = (userRef, nowIso) => constructQuery([`(User = "${userRef}")`, '(Project.State = "Open")', ...dateClauses("Iteration.", nowIso)]);
+  var buildTeamIterationQuery = (userRef, nowIso) => constructQuery([`(Project.TeamMembers contains "${userRef}")`, '(Project.State = "Open")', ...dateClauses("", nowIso)]);
+  var buildNameMap = (rows) => new Map(
+    rows.flatMap((row) => NAME_FIELDS.map((field) => row[field])).filter((obj) => obj && obj._ref && (obj._refObjectName || obj.Name)).map((obj) => [getRelativeRef(obj._ref), obj._refObjectName || obj.Name])
+  );
+  var getName = (obj, names = /* @__PURE__ */ new Map()) => {
+    if (!obj) return "";
+    return obj._refObjectName || obj.Name || names.get(getRelativeRef(obj._ref)) || "";
+  };
+  var findMissingIterations = (capacityRecords, iterations) => {
+    const covered = new Set(capacityRecords.map((record) => getRelativeRef(record.Iteration && record.Iteration._ref)));
+    return iterations.filter((iteration) => !covered.has(getRelativeRef(iteration._ref)));
+  };
+  var sumField = (rows, field) => rows.reduce((sum, row) => sum + (typeof row[field] === "number" ? row[field] : 0), 0);
+  var computeTotals = (rows) => {
+    const capacity = sumField(rows, "Capacity");
+    const estimates = sumField(rows, "TaskEstimates");
+    return { capacity, estimates, load: capacity > 0 ? estimates / capacity : void 0 };
+  };
+  var getLoadStatus = (load) => {
+    if (typeof load !== "number" || Number.isNaN(load)) return "none";
+    const percent = Math.round(load * 100);
+    if (percent >= 100) return "overload";
+    if (percent >= 80) return "atRisk";
+    if (percent > 0) return "good";
+    return "empty";
+  };
+  var nextSort = (current, field) => ({
+    field,
+    isDescending: current.field === field ? !current.isDescending : false
+  });
+  var sortValue = (row, field, names) => {
+    if (NAME_FIELDS.includes(field)) return getName(row[field], names);
+    return typeof row[field] === "number" ? row[field] : Number.NEGATIVE_INFINITY;
+  };
+  var compareValues = (a, b) => {
+    if (typeof a === "string" || typeof b === "string") {
+      return String(a).localeCompare(String(b), void 0, { sensitivity: "base", numeric: true });
+    }
+    if (a === b) return 0;
+    return a < b ? -1 : 1;
+  };
+  var sortRows = (rows, { field, isDescending }, names = /* @__PURE__ */ new Map()) => {
+    const direction = isDescending ? -1 : 1;
+    return [...rows].sort((a, b) => direction * compareValues(sortValue(a, field, names), sortValue(b, field, names)));
+  };
+  var canEditRecord = (record) => typeof record._p !== "number" || (record._p & UPDATE_PERMISSION) !== 0;
+  var getTaskUnit = () => {
+    const unitName = $RallyContext.GlobalScope?.Workspace?.WorkspaceConfiguration?.TaskUnitName;
+    return typeof unitName === "string" ? unitName.charAt(0) : "";
+  };
+  var formatNumber = (value, minimumFractionDigits, maximumFractionDigits) => typeof value === "number" ? value.toLocaleString(void 0, { minimumFractionDigits, maximumFractionDigits }) : "";
+  var formatCellNumber = (value) => formatNumber(value, 2, 3);
+  var formatTotal = (value, unit) => `${value ? formatNumber(value, 2, 2) : ""} ${unit}`.trim();
+  var formatPercent = (fraction) => fraction.toLocaleString(void 0, { style: "percent", maximumFractionDigits: 0 });
+  var queryWsapi = async (type, params) => {
+    const results = await loadWsapiData(type, params, true);
+    const queryResult = results && results.QueryResult;
+    if (!queryResult || queryResult.Errors && queryResult.Errors.length > 0) {
+      throw new Error(queryResult ? queryResult.Errors.join(", ") : "No response from Rally");
+    }
+    return queryResult.Results;
+  };
+  var workspaceParams = (query, fetch2) => ({
+    workspace: $RallyContext.GlobalScope.Workspace._ref,
+    query: encodeURIComponent(query),
+    fetch: fetch2,
+    pagesize: PAGE_SIZE
+  });
+  var loadCapacities = (userRef, nowIso) => queryWsapi(UIC_TYPE, { ...workspaceParams(buildCapacityQuery(userRef, nowIso), UIC_FETCH), includePermissions: true });
+  var loadCurrentTeamIterations = (userRef, nowIso) => queryWsapi("iteration", workspaceParams(buildTeamIterationQuery(userRef, nowIso), "Name,Project"));
+  var isDuplicateError = (error) => /already exists/i.test(String(error && error.message));
+  var loadAvailability = async (now = /* @__PURE__ */ new Date()) => {
+    const nowIso = now.toISOString();
+    const userRef = getRelativeRef($RallyContext.User._ref);
+    const [capacityRecords, teamIterations] = await Promise.all([
+      loadCapacities(userRef, nowIso),
+      loadCurrentTeamIterations(userRef, nowIso).catch((error) => {
+        console.error("Failed to load current team iterations:", error);
+        return null;
+      })
+    ]);
+    if (teamIterations === null) {
+      return { records: capacityRecords, createFailures: [], lookupFailed: true };
+    }
+    const missing = findMissingIterations(capacityRecords, teamIterations);
+    if (missing.length === 0) {
+      return { records: capacityRecords, createFailures: [], lookupFailed: false };
+    }
+    const securityToken = getSecurityToken();
+    const outcomes = await Promise.allSettled(
+      missing.map(
+        (iteration) => createWsapiObject(
+          UIC_TYPE,
+          {
+            User: userRef,
+            Project: getRelativeRef(iteration.Project && iteration.Project._ref),
+            Iteration: getRelativeRef(iteration._ref),
+            Capacity: 0
+          },
+          securityToken
+        )
+      )
+    );
+    const createFailures = outcomes.filter((outcome) => outcome.status === "rejected").map((outcome) => outcome.reason).filter((reason) => !isDuplicateError(reason));
+    createFailures.forEach((reason) => console.error("Failed to create capacity record:", reason));
+    return { records: await loadCapacities(userRef, nowIso), createFailures, lookupFailed: false };
+  };
+  var getWrapper = () => document.getElementById("wrapper");
+  var renderMessage = (message, isError = false) => {
+    const messageElement = document.createElement("div");
+    messageElement.className = isError ? "rally-alert rally-alert-error" : "ma-message";
+    messageElement.setAttribute("role", isError ? "alert" : "status");
+    messageElement.textContent = message;
+    getWrapper().replaceChildren(messageElement);
+  };
+  var setStatus = (message) => {
+    const status = document.getElementById("ma-status");
+    if (status) {
+      status.textContent = message || "";
+    }
+  };
+  var createCell = (text = "", className = "") => {
+    const cell = document.createElement("td");
+    if (className) cell.className = className;
+    cell.textContent = text;
+    return cell;
+  };
+  var createLoadContent = (load) => {
+    const status = getLoadStatus(load);
+    if (status === "none") {
+      const wrapper = document.createElement("span");
+      const dashes = document.createElement("span");
+      dashes.setAttribute("aria-hidden", "true");
+      dashes.textContent = "--";
+      const hidden = document.createElement("span");
+      hidden.className = "ma-visually-hidden";
+      hidden.textContent = "No load";
+      wrapper.append(dashes, hidden);
+      return wrapper;
+    }
+    const percent = Math.round(load * 100);
+    const percentText = formatPercent(percent / 100);
+    const track = document.createElement("div");
+    track.className = "ma-load-track";
+    track.setAttribute("role", "progressbar");
+    track.setAttribute("aria-label", "Load");
+    track.setAttribute("aria-valuemin", "0");
+    track.setAttribute("aria-valuemax", "100");
+    track.setAttribute("aria-valuenow", String(Math.min(Math.max(percent, 0), 100)));
+    track.setAttribute("aria-valuetext", percentText);
+    const fill = document.createElement("div");
+    fill.className = `ma-load-fill is-${status}`;
+    fill.style.width = `${Math.min(Math.max(percent, 0), 100)}%`;
+    const label = document.createElement("span");
+    label.className = "ma-load-label";
+    label.textContent = percentText;
+    track.append(fill, label);
+    return track;
+  };
+  var renderLoadCell = (cell, load) => {
+    cell.replaceChildren(createLoadContent(load));
+  };
+  var createCapacityContent = (record) => {
+    const projectName = getName(record.Project, nameByRef);
+    const iterationName = getName(record.Iteration, nameByRef);
+    if (!canEditRecord(record)) {
+      const text = document.createElement("span");
+      text.className = "ma-capacity-readonly";
+      text.textContent = formatCellNumber(record.Capacity);
+      return text;
+    }
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "0";
+    input.step = "any";
+    input.className = "ma-capacity-input";
+    input.value = record.Capacity == null ? "" : String(record.Capacity);
+    input.setAttribute("aria-label", `Capacity for ${projectName}, ${iterationName}`);
+    input.addEventListener("change", onCapacityChange);
+    return input;
+  };
+  var createRow = (record) => {
+    const row = document.createElement("tr");
+    row.dataset.ref = record._ref;
+    const capacityCell = createCell("", "ma-col-number ma-capacity");
+    capacityCell.appendChild(createCapacityContent(record));
+    const loadCell = createCell("", "ma-col-load ma-load-cell");
+    renderLoadCell(loadCell, record.Load);
+    row.append(
+      createCell(getName(record.Project, nameByRef), "ma-project"),
+      createCell(getName(record.Iteration, nameByRef), "ma-iteration"),
+      capacityCell,
+      createCell(formatCellNumber(record.TaskEstimates), "ma-col-number ma-task-estimates"),
+      loadCell
+    );
+    return row;
+  };
+  var createSummaryRow = () => {
+    const totals = computeTotals(records);
+    const unit = getTaskUnit();
+    const row = document.createElement("tr");
+    row.className = "ma-summary";
+    const label = createCell("", "");
+    label.colSpan = 2;
+    const hiddenLabel = document.createElement("span");
+    hiddenLabel.className = "ma-visually-hidden";
+    hiddenLabel.textContent = "Total";
+    label.appendChild(hiddenLabel);
+    const loadCell = createCell("", "ma-col-load ma-summary-load");
+    renderLoadCell(loadCell, totals.load);
+    row.append(
+      label,
+      createCell(formatTotal(totals.capacity, unit), "ma-col-number ma-summary-capacity"),
+      createCell(formatTotal(totals.estimates, unit), "ma-col-number ma-summary-estimates"),
+      loadCell
+    );
+    return row;
+  };
+  var createHeaderCell = ({ field, label, className }) => {
+    const th = document.createElement("th");
+    th.scope = "col";
+    if (className) th.className = className;
+    if (sort.field === field) {
+      th.setAttribute("aria-sort", sort.isDescending ? "descending" : "ascending");
+    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ma-sort";
+    button.id = `ma-sort-${field}`;
+    button.textContent = label;
+    button.addEventListener("click", () => onSortClick(field));
+    th.appendChild(button);
+    return th;
+  };
+  var renderSummaryRow = () => {
+    const current = document.querySelector(".ma-summary");
+    if (current) {
+      current.replaceWith(createSummaryRow());
+    }
+  };
+  var renderTable = () => {
+    const container = document.getElementById("ma-grid");
+    if (records.length === 0) {
+      const message = document.createElement("div");
+      message.className = "ma-message";
+      message.setAttribute("role", "status");
+      message.textContent = EMPTY_MESSAGE;
+      container.replaceChildren(message);
+      return;
+    }
+    const table = document.createElement("table");
+    table.className = "ma-table";
+    table.setAttribute("aria-label", "My availability");
+    const thead = document.createElement("thead");
+    const headerRow = document.createElement("tr");
+    headerRow.append(...COLUMNS.map(createHeaderCell));
+    thead.appendChild(headerRow);
+    const tbody = document.createElement("tbody");
+    tbody.append(createSummaryRow(), ...sortRows(records, sort, nameByRef).map(createRow));
+    table.append(thead, tbody);
+    container.replaceChildren(table);
+  };
+  var renderShell = () => {
+    const status = document.createElement("div");
+    status.id = "ma-status";
+    status.className = "ma-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    const grid = document.createElement("div");
+    grid.id = "ma-grid";
+    getWrapper().replaceChildren(status, grid);
+  };
+  var onSortClick = (field) => {
+    sort = nextSort(sort, field);
+    renderTable();
+    const button = document.getElementById(`ma-sort-${field}`);
+    if (button) button.focus();
+  };
+  var findRecordIndex = (ref) => records.findIndex((record) => record._ref === ref);
+  async function onCapacityChange(event) {
+    const input = event.target;
+    const row = input.closest("tr");
+    const ref = row.dataset.ref;
+    const record = records[findRecordIndex(ref)];
+    if (!record) return;
+    const previousCapacity = record.Capacity == null ? "" : String(record.Capacity);
+    const rawValue = input.value.trim();
+    const newCapacity = rawValue === "" ? null : Number(rawValue);
+    if (input.validity.badInput || newCapacity !== null && (!Number.isFinite(newCapacity) || newCapacity < 0)) {
+      input.classList.add("is-invalid");
+      input.value = previousCapacity;
+      setStatus("Capacity must be a number that is 0 or greater.");
+      return;
+    }
+    input.classList.remove("is-invalid");
+    setStatus("");
+    input.readOnly = true;
+    input.setAttribute("aria-busy", "true");
+    try {
+      await updateWsapiObject(ref, { Capacity: newCapacity }, getSecurityToken());
+    } catch (error) {
+      console.error("Failed to save capacity:", error);
+      input.value = previousCapacity;
+      setStatus("Unable to save capacity. The previous value was restored.");
+      input.readOnly = false;
+      input.removeAttribute("aria-busy");
+      return;
+    }
+    records = records.map((item) => item._ref === ref ? { ...item, Capacity: newCapacity } : item);
+    try {
+      const updated = await fetchWsapiObject(ref, REFRESH_FIELDS);
+      records = records.map(
+        (item) => item._ref === ref ? { ...item, Capacity: updated.Capacity, TaskEstimates: updated.TaskEstimates, Load: updated.Load } : item
+      );
+      const refreshed = records[findRecordIndex(ref)];
+      if (refreshed) {
+        renderRecordRow(refreshed, input);
+      }
+    } catch (error) {
+      console.error("Failed to refresh capacity after saving:", error);
+      setStatus("Capacity was saved, but Task Estimates and Load could not be refreshed. Refresh the page to update them.");
+    } finally {
+      renderSummaryRow();
+      input.readOnly = false;
+      input.removeAttribute("aria-busy");
+    }
+  }
+  var renderRecordRow = (record, savingInput) => {
+    const row = [...document.querySelectorAll("tr[data-ref]")].find((tr) => tr.dataset.ref === record._ref);
+    if (!row) return;
+    row.querySelector(".ma-task-estimates").textContent = formatCellNumber(record.TaskEstimates);
+    renderLoadCell(row.querySelector(".ma-load-cell"), record.Load);
+    const input = row.querySelector(".ma-capacity-input");
+    if (input) {
+      input.value = record.Capacity == null ? "" : String(record.Capacity);
+    }
+    if (savingInput !== input) {
+      savingInput.value = record.Capacity == null ? "" : String(record.Capacity);
+    }
+  };
+  var buildWidget = async () => {
+    const requestId = ++loadRequestId;
+    renderShell();
+    setStatus("Loading...");
+    try {
+      const result = await loadAvailability();
+      if (requestId !== loadRequestId) return;
+      records = result.records;
+      nameByRef = buildNameMap(records);
+      const statusMessage = [
+        result.lookupFailed ? LOOKUP_FAILURE_MESSAGE : "",
+        result.createFailures.length > 0 ? CREATE_FAILURE_MESSAGE : ""
+      ].filter(Boolean).join(" ");
+      setStatus(statusMessage);
+      renderTable();
+    } catch (error) {
+      if (requestId !== loadRequestId) return;
+      console.error("Failed to build My Availability widget:", error);
+      renderMessage(LOAD_ERROR_MESSAGE, true);
+    }
+  };
+  var main = () => {
+    window.addEventListener("message", (event) => {
+      if (event.origin !== $RallyContext.Url.origin) {
+        return;
+      }
+      if (event.data?.type === "RALLY_CONTEXT_LOADED") {
+        records = [];
+        sort = { ...DEFAULT_SORT };
+        nameByRef = /* @__PURE__ */ new Map();
+        if ($RallyContext.isEditMode) {
+          loadRequestId++;
+          renderMessage(EDIT_MODE_MESSAGE);
+        } else {
+          buildWidget();
+        }
+      }
+    });
+  };
+  main();
+})();
+
+</script>
+</body>
+
+</html>
