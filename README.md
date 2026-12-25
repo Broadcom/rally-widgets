@@ -22,4 +22,4 @@ This folder contains some helpful resources for building widgets:
  
 
 ## Widget Template for use to build and test vanilla javascript Rally Custom HTML Widgets.  
-In order to build and test a Rally Custom HTML Widget, we've created a template structure that works well for us.  Since Rally Custom HTML Widgets need to run within Rally to access the Context information and View/Edit modes, we have built a template to help you quickly develop and troubleshoot Csutom HTML widgets, as well as scripts for building the widget once you are happy with the results.   Please see the Widget Template [README](widget-template/README.md) for more detailed information.  
+In order to build and test a Rally Custom HTML Widget, we've created a template structure that works well for us.  Since Rally Custom HTML Widgets need to run within Rally to access the Context information and View/Edit modes, we have built a template to help you quickly develop and troubleshoot Custom HTML widgets, as well as scripts for building the widget once you are happy with the results.   Please see the Widget Template [README](widget-template/README.md) for more detailed information.  
