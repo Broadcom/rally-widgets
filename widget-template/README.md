@@ -62,6 +62,6 @@ To Build, run the following command:
 The build.config.json determines which file content is included in the final file. 
 To add more files, change the build.config.json.  
 
-To include more javascript or css files, add the relative path and filename to the build.config.json file in the *my-widget* directorfor the appropriate file type (CSS: input.css, JS: input.js)
+To include more javascript or css files, add the relative path and filename to the build.config.json file in the *my-widget* directory for the appropriate file type (CSS: input.css, JS: input.js)
 If using a different base html file, update the input.html configuration.  
 To change the output names for the build file(folder-name-deploy.html) or location(deploy), update the build.js file.  

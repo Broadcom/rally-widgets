@@ -91,5 +91,5 @@ To run the automated tests in the test folder, run the following command:
 To run automated tests for a specific file, run the following command, where myFile is the name of the test file (myFile.test.js):
 ```npm test myFile```
 
-Note: Tests currently don't fetch data, but to add tests to fetch data, update the test.config.json file with the appropriate paramters
+Note: Tests currently don't fetch data, but to add tests to fetch data, update the test.config.json file with the appropriate parameters
  

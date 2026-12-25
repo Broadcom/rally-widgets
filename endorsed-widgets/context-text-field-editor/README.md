@@ -53,7 +53,7 @@ Where *my-widget* is the name of the folder that contains the code for your new 
 The build.config.json at the root level can be used if no additional files have been added.  The build.js file will default to that if it doesn't find a build.config.json in the *my-widget* directory. 
 To add more files or change the build.config.json, use one in the *my-widget* directory.  
 
-To include more javascript or css files, add the relative path and filename to the build.config.json file in the *my-widget* directorfor the appropriate file type (CSS: input.css, JS: input.js)
+To include more javascript or css files, add the relative path and filename to the build.config.json file in the *my-widget* directory for the appropriate file type (CSS: input.css, JS: input.js)
 If using a different base html file, update the input.html configuration.  
 To change the output names for the build file(folder-name-deploy.html) or location(deploy), update the build.js file.  
 
@@ -61,5 +61,5 @@ To change the output names for the build file(folder-name-deploy.html) or locati
 To run the automated tests in the test folder, run the following command: 
 ```npm test```
 
-Note: Tests currently don't fetch data, but to add tests to fetch data, update the test.config.json file with the appropriate paramters
+Note: Tests currently don't fetch data, but to add tests to fetch data, update the test.config.json file with the appropriate parameters
  
